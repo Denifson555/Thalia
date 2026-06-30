@@ -1,0 +1,660 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Mi Corazón por Ti 💕</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ══════════════════════════════════════════
+       RESET & TOKENS
+    ══════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #fff0f5;
+      --raspberry:   #ad1457;
+      --magenta:     #e91e8c;
+      --magenta-dk:  #c62828;
+      --txt:         #6d0030;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Poppins', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ══════════════════════════════════════════
+       CONTENEDOR DEL JUEGO
+    ══════════════════════════════════════════ */
+    #game-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding: 16px;
+      width: 100%;
+      max-width: 420px;
+      transition: opacity 0.8s ease;
+    }
+
+    #game-container.fading {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ══════════════════════════════════════════
+       HINT PULSANTE
+    ══════════════════════════════════════════ */
+    .tap-hint {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--raspberry);
+      letter-spacing: 0.04em;
+      text-align: center;
+      animation: pulse-hint 1.6s ease-in-out infinite;
+    }
+
+    @keyframes pulse-hint {
+      0%, 100% { opacity: 1;   transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.96); }
+    }
+
+    /* ══════════════════════════════════════════
+       CORAZON PRINCIPAL
+    ══════════════════════════════════════════ */
+    #heart-wrapper {
+      position: relative;
+      width:  min(290px, 80vw);
+      height: min(270px, 74vw);
+      cursor: pointer;
+      filter: drop-shadow(0 10px 26px rgba(173,20,87,0.42));
+      animation: heartbeat 1.8s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+
+    #heart-wrapper.active-beat { animation: none; }
+    #heart-wrapper:active       { transform: scale(0.93); animation: none; }
+
+    @keyframes heartbeat {
+      0%, 100% { transform: scale(1); }
+      14%       { transform: scale(1.10); }
+      28%       { transform: scale(1); }
+      42%       { transform: scale(1.06); }
+      56%       { transform: scale(1); }
+    }
+
+    #heart-svg { width: 100%; height: 100%; overflow: visible; }
+
+    #heart-bg {
+      fill: white;
+      stroke: var(--raspberry);
+      stroke-width: 5;
+    }
+
+    #heart-fill {
+      fill: var(--magenta);
+      transform-origin: 100px 190px;
+      transform: scaleY(0);
+      transition: transform 0.20s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    #heart-shine {
+      fill: rgba(255,255,255,0.16);
+      pointer-events: none;
+    }
+
+    #pct-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Poppins', sans-serif;
+      font-size: clamp(1.5rem, 7vw, 2.2rem);
+      font-weight: 700;
+      color: var(--txt);
+      text-shadow: 0 1px 4px rgba(255,255,255,0.9);
+      pointer-events: none;
+    }
+
+    /* ══════════════════════════════════════════
+       CORAZONES FLOTANTES (feedback tipo Instagram)
+       — Nacen alrededor del borde del corazón —
+    ══════════════════════════════════════════ */
+    .float-heart {
+      position: fixed;
+      pointer-events: none;
+      font-size: clamp(1.6rem, 6vw, 2rem);
+      z-index: 8000;
+      animation: float-up 0.9s ease-out forwards;
+      /* posición se establece desde JS */
+    }
+
+    @keyframes float-up {
+      0%   { transform: translateY(0)   scale(0.8); opacity: 1; }
+      40%  { transform: translateY(-40px) scale(1.3); opacity: 1; }
+      100% { transform: translateY(-110px) scale(1); opacity: 0; }
+    }
+
+    /* Ripple dentro del corazón */
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(233,30,140,0.26);
+      transform: scale(0);
+      animation: ripple-anim 0.55s linear;
+      pointer-events: none;
+    }
+
+    @keyframes ripple-anim { to { transform: scale(4.5); opacity: 0; } }
+
+    /* ══════════════════════════════════════════
+       PAREJA DE PERSONAJES
+       — Sin círculo, sin borde, PNG limpio —
+    ══════════════════════════════════════════ */
+    #couple-row {
+      position: relative;
+      width: 100%;
+      height: clamp(90px, 28vw, 130px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    /* Base: sin border-radius, sin borde, sin box-shadow */
+    .pixel-char {
+      width:  clamp(90px, 26vw, 120px);
+      height: clamp(90px, 26vw, 120px);
+      object-fit: contain;
+          /* transition suave para el movimiento horizontal */
+      transition: transform 0.25s ease;
+      image-rendering: pixelated;   /* preserva bordes nítidos del pixel art */
+      image-rendering: crisp-edges;
+    }
+
+    /* ══════════════════════════════════════════
+       MENSAJE DINAMICO  — píldora semitransparente
+    ══════════════════════════════════════════ */
+    #dynamic-msg {
+      font-family: 'Dancing Script', cursive;
+      font-size: clamp(1.25rem, 5vw, 1.6rem);
+      font-weight: 700;
+      color: var(--raspberry);
+      text-align: center;
+      padding: 10px 22px;
+      /* Píldora blanca semitransparente para contraste */
+      background: rgba(255,255,255,0.72);
+      border-radius: 999px;
+      box-shadow: 0 2px 12px rgba(173,20,87,0.14);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      text-shadow: 0 1px 3px rgba(255,255,255,0.8);
+      transition: opacity 0.35s ease;
+      min-height: 2.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 90%;
+    }
+
+    /* ══════════════════════════════════════════
+       CONFETI
+    ══════════════════════════════════════════ */
+    .confetti-piece {
+      position: fixed;
+      top: -90px;
+      pointer-events: none;
+      z-index: 9999;
+      animation: fall-down linear forwards;
+    }
+
+    @keyframes fall-down {
+      0%   { transform: translateY(0)     rotate(0deg);   opacity: 1; }
+      85%  { opacity: 1; }
+      100% { transform: translateY(115vh) rotate(800deg); opacity: 0; }
+    }
+
+    /* ══════════════════════════════════════════
+       OVERLAY DEL MODAL
+       — Fondo suave, no chillón —
+    ══════════════════════════════════════════ */
+    #final-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      /* Overlay translúcido blanco/rosado muy suave */
+      background: rgba(255, 240, 245, 0.80);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #final-modal.visible {
+      display: flex;
+      animation: modal-pop 0.55s cubic-bezier(0.34,1.56,0.64,1) forwards;
+    }
+
+    @keyframes modal-pop {
+      from { opacity: 0; transform: scale(0.65); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    /* ══════════════════════════════════════════
+       TARJETA DEL MODAL — Carta física y elegante
+    ══════════════════════════════════════════ */
+    .modal-card {
+      background: #ffffff;
+      border-radius: 18px;
+      padding: clamp(28px, 7vw, 50px) clamp(24px, 6vw, 44px);
+      max-width: 370px;
+      width: 100%;
+      text-align: center;
+      /* Sombra amplia y profunda */
+      box-shadow:
+        0 10px 30px rgba(0,0,0,0.15),
+        0 2px  8px  rgba(173,20,87,0.10);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    /* Línea decorativa superior de color (toque de carta) */
+    .modal-card::before {
+      content: '';
+      display: block;
+      width: 60px;
+      height: 4px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--magenta), var(--raspberry));
+      margin-bottom: 4px;
+    }
+
+    .modal-name-img {
+      max-width: 200px;
+      width: 72%;
+      object-fit: contain;
+      filter: drop-shadow(0 3px 10px rgba(173,20,87,0.20));
+    }
+
+    .modal-title {
+      font-family: 'Dancing Script', cursive;
+      font-size: clamp(2.4rem, 10vw, 3.4rem);
+      font-weight: 700;
+      color: var(--raspberry);
+      line-height: 1.1;
+      text-shadow: 0 2px 8px rgba(173,20,87,0.18);
+    }
+
+    .modal-flores-img {
+      max-width: 200px;
+      width: 60%;
+      object-fit: contain;
+      animation: float-flowers 2.8s ease-in-out infinite;
+      filter: drop-shadow(0 5px 12px rgba(173,20,87,0.18));
+    }
+
+    @keyframes float-flowers {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-10px); }
+    }
+
+    .song-btn {
+      display: inline-block;
+      padding: 14px 34px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--magenta) 0%, var(--magenta-dk) 100%);
+      color: #fff;
+      font-family: 'Poppins', sans-serif;
+      font-size: clamp(0.88rem, 3.5vw, 1.02rem);
+      font-weight: 600;
+      text-decoration: none;
+      letter-spacing: 0.04em;
+      box-shadow: 0 6px 22px rgba(233,30,140,0.45);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .song-btn:hover, .song-btn:active {
+      transform: scale(1.06);
+      box-shadow: 0 10px 32px rgba(233,30,140,0.62);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ════════════════════════════════════════
+       JUEGO
+  ════════════════════════════════════════ -->
+  <div id="game-container">
+
+    <p class="tap-hint">💕 ¡Toca el corazón para llenarlo! 💕</p>
+
+    <!-- Corazón interactivo -->
+    <div id="heart-wrapper" role="button" aria-label="Corazón — toca para llenar">
+      <svg id="heart-svg" viewBox="0 0 200 190" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <clipPath id="heartClip">
+            <path d="M100,170 C60,140 10,110 10,65
+                     C10,35 30,15 55,15
+                     C70,15 85,23 100,38
+                     C115,23 130,15 145,15
+                     C170,15 190,35 190,65
+                     C190,110 140,140 100,170 Z"/>
+          </clipPath>
+        </defs>
+
+        <!-- Base blanca + borde frambuesa -->
+        <path id="heart-bg"
+              d="M100,170 C60,140 10,110 10,65
+                 C10,35 30,15 55,15
+                 C70,15 85,23 100,38
+                 C115,23 130,15 145,15
+                 C170,15 190,35 190,65
+                 C190,110 140,140 100,170 Z"/>
+
+        <!-- Llenado magenta recortado -->
+        <g clip-path="url(#heartClip)">
+          <rect id="heart-fill" x="0" y="0" width="200" height="190"/>
+        </g>
+
+        <!-- Brillo -->
+        <ellipse id="heart-shine" cx="74" cy="60" rx="28" ry="16"
+                 transform="rotate(-30 74 60)"/>
+      </svg>
+
+      <div id="pct-label">0%</div>
+    </div>
+
+    <!-- Pareja: Chico (izq) y Chica (der) — PNG limpio sin decoraciones -->
+    <div id="couple-row">
+      <!--
+        Chico 2.png = mitad IZQUIERDA del corazón pixel art.
+        Se espeja con scaleX(-1) sólo si el PNG original mira a la derecha;
+        ajusta quitando "scaleX(-1)" si ya mira a la izquierda.
+      -->
+      <img id="char-left"
+           class="pixel-char"
+           src="Chico 2.png"
+           alt="Chico"
+           draggable="false" />
+      <img id="char-right"
+           class="pixel-char"
+           src="Chica 1.png"
+           alt="Chica"
+           draggable="false" />
+    </div>
+
+    <!-- Mensaje dinámico dentro de píldora semitransparente -->
+    <p id="dynamic-msg">Toca rápidamente el corazón 👆, Lia</p>
+
+  </div><!-- /#game-container -->
+
+
+  <!-- ════════════════════════════════════════
+       MODAL FINAL
+  ════════════════════════════════════════ -->
+  <div id="final-modal" aria-modal="true" role="dialog">
+    <div class="modal-card">
+
+      <!-- a) Nombre -->
+      <img class="modal-name-img" src="Thalia.png" alt="Thalia" draggable="false" />
+
+      <!-- b) Título romántico -->
+      <h1 class="modal-title">¡Te Amo! ❤️ Mucho </h1>
+
+      <!-- c) Flores -->
+      <img class="modal-flores-img" src="Flores.png" alt="Flores" draggable="false" />
+
+      <!-- d) Botón canción -->
+      <a class="song-btn"
+         href="https://www.youtube.com/watch?v=2Vv-BfVoq4g&list=RD2Vv-BfVoq4g&start_radio=1"
+         target="_blank"
+         rel="noopener noreferrer">
+        ▶ Te dedico esta canción!
+      </a>
+
+    </div>
+  </div>
+
+
+  <!-- ════════════════════════════════════════
+       JAVASCRIPT
+  ════════════════════════════════════════ -->
+  <script>
+    /* ── Referencias ── */
+    var heartWrapper  = document.getElementById('heart-wrapper');
+    var heartFill     = document.getElementById('heart-fill');
+    var pctLabel      = document.getElementById('pct-label');
+    var gameContainer = document.getElementById('game-container');
+    var finalModal    = document.getElementById('final-modal');
+    var charLeft      = document.getElementById('char-left');
+    var charRight     = document.getElementById('char-right');
+    var dynamicMsg    = document.getElementById('dynamic-msg');
+
+    /* ── Estado ── */
+    var fillLevel   = 0;
+    var gameOver    = false;
+    var decayTimer  = null;
+    var beatTimeout = null;
+
+    /* ────────────────────────────────────────
+       RENDER: sincroniza todo el estado visual
+    ──────────────────────────────────────── */
+    function render() {
+      var scale = fillLevel / 100;
+
+      /* Llenado del corazón de abajo hacia arriba */
+      heartFill.style.transform = 'scaleY(' + scale + ')';
+      pctLabel.textContent = Math.round(fillLevel) + '%';
+
+      /*
+        Separación de las mitades:
+        - Al 0%   → offset máximo (separados unos ~55px cada uno)
+        - Al 100% → offset = 0 (se tocan en el centro)
+        El offset decrece linealmente con el progreso.
+      */
+     /* Ajuste calibrado: 
+        Usamos un valor negativo al final para forzar que los "marcos" 
+        se crucen y las figuras se toquen ignorando el fondo transparente.
+      */
+      var separacionInicio = 60;  // Separación visual al 0%
+      var empujeFinal = -58;      // Valor NEGATIVO para forzar la unión al 100%
+
+      var offset = empujeFinal + (separacionInicio - empujeFinal) * (1 - scale);
+
+      charLeft.style.transform  = 'translateX(-' + offset.toFixed(1) + 'px)';
+      charRight.style.transform = 'translateX('  + offset.toFixed(1) + 'px)';
+      /* Mensaje según nivel */
+      var newMsg;
+      if (fillLevel <= 30)      newMsg = 'Toca rápidamente el corazón 👆, Lia';
+      else if (fillLevel <= 70) newMsg = '¡Ya casi se unen, Thalia!';
+      else                      newMsg = '¡Un poquito más, Princesita! ✨';
+
+      if (dynamicMsg.textContent !== newMsg) {
+        dynamicMsg.style.opacity = '0';
+        setTimeout(function() {
+          dynamicMsg.textContent  = newMsg;
+          dynamicMsg.style.opacity = '1';
+        }, 200);
+      }
+    }
+
+    /* ────────────────────────────────────────
+       HANDLER DE TAP / CLIC
+    ──────────────────────────────────────── */
+    function handleTap(e) {
+      if (gameOver) return;
+      e.preventDefault();
+
+      fillLevel = Math.min(100, fillLevel + 10);
+      render();
+
+      /* Detener latido mientras toca; reanudarlo tras 1.2s de inactividad */
+      heartWrapper.classList.add('active-beat');
+      clearTimeout(beatTimeout);
+      beatTimeout = setTimeout(function() {
+        if (!gameOver) heartWrapper.classList.remove('active-beat');
+      }, 1200);
+
+      /* Corazón flotante aleatorio alrededor del borde del corazón */
+      spawnFloatHeart();
+
+      /* Ripple interno */
+      spawnRipple(e);
+
+      if (fillLevel >= 100) triggerWin();
+    }
+
+    /* ────────────────────────────────────────
+       CORAZON FLOTANTE alrededor del borde
+       — Elige un punto aleatorio sobre la
+         circunferencia aproximada del corazón —
+    ──────────────────────────────────────── */
+    function spawnFloatHeart() {
+      var rect   = heartWrapper.getBoundingClientRect();
+      var cx     = rect.left + rect.width  / 2;   /* centro X del corazón */
+      var cy     = rect.top  + rect.height / 2;   /* centro Y del corazón */
+
+      /* Radio aproximado del corazón para dispersar los emojis */
+      var rx = rect.width  * 0.46;
+      var ry = rect.height * 0.42;
+
+      /* Ángulo aleatorio en toda la circunferencia */
+      var angle = Math.random() * Math.PI * 2;
+      var spawnX = cx + Math.cos(angle) * rx;
+      var spawnY = cy + Math.sin(angle) * ry;
+
+      /* Emojis variados para hacerlo más dinámico */
+      var hearts = ['❤️', '💕', '💗', '💓', '🩷'];
+      var emoji  = hearts[Math.floor(Math.random() * hearts.length)];
+
+      var el = document.createElement('span');
+      el.className   = 'float-heart';
+      el.textContent = emoji;
+      el.style.left  = (spawnX - 14) + 'px';
+      el.style.top   = (spawnY - 14) + 'px';
+
+      document.body.appendChild(el);
+      el.addEventListener('animationend', function() { el.remove(); });
+    }
+
+    /* ────────────────────────────────────────
+       RIPPLE dentro del corazón
+    ──────────────────────────────────────── */
+    function spawnRipple(e) {
+      var rect    = heartWrapper.getBoundingClientRect();
+      var clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      var clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+      var ripple  = document.createElement('span');
+      ripple.className = 'ripple';
+      var size = Math.max(rect.width, rect.height) * 0.5;
+      ripple.style.cssText =
+        'width:' + size + 'px;height:' + size + 'px;' +
+        'left:' + (clientX - rect.left - size/2) + 'px;' +
+        'top:'  + (clientY - rect.top  - size/2) + 'px;';
+
+      heartWrapper.appendChild(ripple);
+      ripple.addEventListener('animationend', function() { ripple.remove(); });
+    }
+
+    /* ────────────────────────────────────────
+       DECAIMIENTO -5% cada 300ms
+    ──────────────────────────────────────── */
+    function startDecay() {
+      decayTimer = setInterval(function() {
+        if (gameOver) return;
+        fillLevel = Math.max(0, fillLevel - 5);
+        render();
+      }, 300);
+    }
+
+    /* ────────────────────────────────────────
+       VICTORIA
+    ──────────────────────────────────────── */
+    function triggerWin() {
+      gameOver = true;
+      clearInterval(decayTimer);
+      clearTimeout(beatTimeout);
+
+      gameContainer.classList.add('fading');
+
+      setTimeout(function() {
+        gameContainer.style.display = 'none';
+        finalModal.classList.add('visible');
+        startConfetti();
+      }, 800);
+    }
+
+    /* ────────────────────────────────────────
+       CONFETI
+    ──────────────────────────────────────── */
+    var CONF_SRCS   = ['Corazon 1.png', 'corazon 2.png'];
+    var confTimer   = null;
+
+    function spawnConfettiPiece() {
+      var img = document.createElement('img');
+      img.src       = CONF_SRCS[Math.floor(Math.random() * CONF_SRCS.length)];
+      img.alt       = '';
+      img.draggable = false;
+      img.className = 'confetti-piece';
+
+      var size = Math.random() * 30 + 24;
+      img.style.width  = size + 'px';
+      img.style.height = size + 'px';
+      img.style.left   = (Math.random() * 100) + 'vw';
+
+      var dur = (Math.random() * 2.0 + 1.8).toFixed(2);
+      img.style.animationDuration = dur + 's';
+      img.style.animationDelay   = (Math.random() * 0.6).toFixed(2) + 's';
+
+      document.body.appendChild(img);
+      img.addEventListener('animationend', function() { img.remove(); });
+    }
+
+    function startConfetti() {
+      confTimer = setInterval(spawnConfettiPiece, 160);
+      setTimeout(function() { clearInterval(confTimer); }, 8000);
+    }
+
+    /* ────────────────────────────────────────
+       EVENTOS (Mobile First)
+    ──────────────────────────────────────── */
+    heartWrapper.addEventListener('mousedown',  handleTap);
+    heartWrapper.addEventListener('touchstart', handleTap, { passive: false });
+
+    /* Tap fuera del corazón también suma en móvil */
+    document.addEventListener('touchstart', function(e) {
+      if (!gameOver && !e.target.closest('#heart-wrapper')) {
+        handleTap(e);
+      }
+    }, { passive: false });
+
+    /* ── Arranque ── */
+    render();
+    startDecay();
+  </script>
+
+</body>
+</html>
